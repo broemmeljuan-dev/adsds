@@ -4,8 +4,6 @@
 #include "PluginProcessor.h"
 #include "ToyLookAndFeel.h"
 #include "Pages.h"
-#include "DrawPage.h"
-#include "Mascot.h"
 
 class JugueteriaEditor : public juce::AudioProcessorEditor
 {
@@ -24,11 +22,10 @@ private:
     ToyLookAndFeel laf;
     JugueteriaProcessor& processor;
 
-    juce::TextButton tabLibrary, tabStudio, tabDraw;
-    LibraryPage  libraryPage;
-    StudioPage   studioPage;
-    DrawPage     drawPage;
-    FlowerMascot mascot;
+    juce::TextButton tabLibrary, tabKnobs, tabKeys;
+    LibraryPage libraryPage;
+    KnobsPage   knobsPage;
+    KeyboardPage keyboardPage;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (JugueteriaEditor)
 };

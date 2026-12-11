@@ -25,28 +25,33 @@ public:
         if (over && ! down)
             face = face.translated (0.0f, -1.5f);
 
-        g.setColour (colour.darker (0.75f));
+        // sombra / lateral del bloque
+        g.setColour (colour.darker (0.6f));
         g.fillRoundedRectangle (all.withTrimmedTop (5.0f), 18.0f);
 
-        g.setGradientFill (juce::ColourGradient (colour.brighter (0.2f), face.getX(), face.getY(),
-                                                 colour.darker (0.1f), face.getX(), face.getBottom(), false));
+        // cara
+        g.setGradientFill (juce::ColourGradient (colour.brighter (0.4f), face.getX(), face.getY(),
+                                                 colour, face.getX(), face.getBottom(), false));
         g.fillRoundedRectangle (face, 18.0f);
 
-        g.setColour (selected ? toy::text : colour.darker (0.55f));
-        g.drawRoundedRectangle (face, 18.0f, selected ? 3.5f : 2.0f);
+        g.setColour (selected ? toy::ink : colour.darker (0.4f));
+        g.drawRoundedRectangle (face, 18.0f, selected ? 4.0f : 2.0f);
 
-        g.setColour (juce::Colours::white.withAlpha (0.16f));
+        // brillo
+        g.setColour (juce::Colours::white.withAlpha (0.3f));
         g.fillRoundedRectangle (face.reduced (14.0f, 6.0f).removeFromTop (face.getHeight() * 0.18f), 6.0f);
 
+        // dibujito
         auto iconArea = face.withTrimmedBottom (face.getHeight() * 0.27f).reduced (4.0f, 7.0f);
         const float side = juce::jmin (iconArea.getWidth(), iconArea.getHeight());
         drawIcon (g, juce::Rectangle<float> (side, side).withCentre (iconArea.getCentre()));
 
+        // nombre
         auto textArea = face.withTop (face.getBottom() - face.getHeight() * 0.3f).reduced (4.0f, 0.0f);
         g.setFont (toy::font (18.0f));
-        g.setColour (juce::Colours::black.withAlpha (0.35f));
+        g.setColour (juce::Colours::black.withAlpha (0.25f));
         g.drawFittedText (getButtonText(), textArea.translated (0.0f, 1.5f).toNearestInt(), juce::Justification::centred, 1);
-        g.setColour (toy::text);
+        g.setColour (juce::Colours::white);
         g.drawFittedText (getButtonText(), textArea.toNearestInt(), juce::Justification::centred, 1);
     }
 
@@ -61,8 +66,8 @@ private:
             g.fillRoundedRectangle (X (x), Y (y), S (w), S (h), S (corner));
         };
 
-        const auto white = toy::text;
-        const auto ink   = toy::ink.withAlpha (0.85f);
+        const auto white = juce::Colours::white;
+        const auto ink   = toy::ink.withAlpha (0.8f);
 
         switch (index)
         {
@@ -148,18 +153,18 @@ private:
             }
 
             case 8: // patito de goma
-            {
                 g.setColour (white);
                 g.fillEllipse (X (0.8f), Y (4.2f), S (6.8f), S (4.6f));
                 g.fillEllipse (X (4.8f), Y (1.4f), S (3.4f), S (3.4f));
                 g.setColour (toy::orange);
-                juce::Path beak;
-                beak.addTriangle (X (8.0f), Y (2.6f), X (10.0f), Y (3.2f), X (8.0f), Y (3.8f));
-                g.fillPath (beak);
+                {
+                    juce::Path beak;
+                    beak.addTriangle (X (8.0f), Y (2.6f), X (10.0f), Y (3.2f), X (8.0f), Y (3.8f));
+                    g.fillPath (beak);
+                }
                 g.setColour (ink);
                 g.fillEllipse (X (6.6f), Y (2.3f), S (0.6f), S (0.6f));
                 break;
-            }
 
             default: break;
         }
@@ -170,68 +175,12 @@ private:
 };
 
 //==============================================================================
-// Selector de sonido compacto:  <  Nombre  >
-//==============================================================================
-class SoundPicker : public juce::Component
-{
-public:
-    explicit SoundPicker (JugueteriaProcessor& p)
-        : attachment (*p.apvts.getParameter ("sound"),
-                      [this] (float v) { show ((int) std::round (v)); })
-    {
-        prev.setButtonText ("<");
-        next.setButtonText (">");
-        prev.setColour (juce::TextButton::buttonColourId, toy::orange);
-        next.setColour (juce::TextButton::buttonColourId, toy::orange);
-        prev.onClick = [this] { step (-1); };
-        next.onClick = [this] { step (+1); };
-
-        name.setJustificationType (juce::Justification::centred);
-        name.setFont (toy::font (24.0f));
-        name.setColour (juce::Label::textColourId, toy::text);
-
-        addAndMakeVisible (prev);
-        addAndMakeVisible (next);
-        addAndMakeVisible (name);
-
-        attachment.sendInitialUpdate();
-    }
-
-    void resized() override
-    {
-        auto a = getLocalBounds();
-        prev.setBounds (a.removeFromLeft (60));
-        next.setBounds (a.removeFromRight (60));
-        name.setBounds (a);
-    }
-
-private:
-    void show (int i)
-    {
-        const auto& lib = getSoundLibrary();
-        currentIndex = juce::jlimit (0, (int) lib.size() - 1, i);
-        name.setText (TXT (lib[(size_t) currentIndex].name), juce::dontSendNotification);
-    }
-
-    void step (int dir)
-    {
-        const int n = (int) getSoundLibrary().size();
-        attachment.setValueAsCompleteGesture ((float) ((currentIndex + dir + n) % n));
-    }
-
-    juce::TextButton prev, next;
-    juce::Label name;
-    int currentIndex = 0;
-    juce::ParameterAttachment attachment;
-};
-
-//==============================================================================
-// PESTAÑA: Biblioteca de sonidos
+// PESTAÑA 1: Biblioteca de sonidos
 //==============================================================================
 class LibraryPage : public juce::Component
 {
 public:
-    explicit LibraryPage (JugueteriaProcessor& p)
+    LibraryPage (JugueteriaProcessor& p)
         : processor (p),
           attachment (*p.apvts.getParameter ("sound"),
                       [this] (float v) { select ((int) std::round (v)); })
@@ -268,9 +217,9 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        g.setFont (toy::font (22.0f));
-        g.setColour (toy::text);
-        g.drawText (TXT ("Elegí tu juguete  ·  tocá un bloque para escucharlo"),
+        g.setFont (toy::font (24.0f));
+        g.setColour (toy::ink);
+        g.drawText (TXT ("¡Elegí tu juguete!  Tocá un bloque para escucharlo"),
                     getLocalBounds().removeFromTop (40), juce::Justification::centred);
     }
 
@@ -281,6 +230,7 @@ private:
             blocks[i]->setToggleState (i == index, juce::dontSendNotification);
     }
 
+    // toca un Do central para escuchar el sonido elegido
     void audition()
     {
         auto& ks = processor.keyboardState;
@@ -294,7 +244,7 @@ private:
 };
 
 //==============================================================================
-// Perillas
+// PESTAÑA 2: Perillas
 //==============================================================================
 struct ToyKnob
 {
@@ -308,9 +258,9 @@ struct ToyKnob
         slider.setRotaryParameters (juce::MathConstants<float>::pi * 1.2f, juce::MathConstants<float>::pi * 2.8f, true);
         slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 72, 20);
         slider.setColour (juce::Slider::rotarySliderFillColourId, colour);
-        slider.setColour (juce::Slider::textBoxTextColourId, toy::text);
-        slider.setColour (juce::Slider::textBoxBackgroundColourId, toy::ink.withAlpha (0.75f));
-        slider.setColour (juce::Slider::textBoxOutlineColourId, toy::dim.withAlpha (0.35f));
+        slider.setColour (juce::Slider::textBoxTextColourId, toy::ink);
+        slider.setColour (juce::Slider::textBoxBackgroundColourId, juce::Colours::white.withAlpha (0.85f));
+        slider.setColour (juce::Slider::textBoxOutlineColourId, toy::ink.withAlpha (0.25f));
         slider.setDoubleClickReturnValue (true, apvts.getParameter (paramId)->convertFrom0to1 (
                                                     apvts.getParameter (paramId)->getDefaultValue()));
 
@@ -322,8 +272,8 @@ struct ToyKnob
 
         label.setText (title, juce::dontSendNotification);
         label.setJustificationType (juce::Justification::centred);
-        label.setFont (toy::font (16.0f));
-        label.setColour (juce::Label::textColourId, toy::text);
+        label.setFont (toy::font (17.0f));
+        label.setColour (juce::Label::textColourId, toy::ink);
 
         parent.addAndMakeVisible (slider);
         parent.addAndMakeVisible (label);
@@ -343,7 +293,7 @@ struct ToyKnob
 class KnobsPage : public juce::Component
 {
 public:
-    explicit KnobsPage (JugueteriaProcessor& p)
+    KnobsPage (JugueteriaProcessor& p)
     {
         auto& s = p.apvts;
 
@@ -365,24 +315,26 @@ public:
         roomMix  = add (s, "reverbMix",     "Mezcla",   toy::blue,   pct);
 
         toyKnob  = add (s, "toy",           "JUGUETE",  toy::pink,   pct);
-        toyKnob->label.setFont (toy::font (19.0f));
+        toyKnob->label.setFont (toy::font (22.0f));
     }
 
     void resized() override
     {
-        auto area = getLocalBounds().reduced (2);
-        const int gap = 8;
-        const float unit = ((float) area.getWidth() - 3.0f * (float) gap) / 10.7f;
+        auto area = getLocalBounds().reduced (6);
+        auto top = area.removeFromTop (area.getHeight() / 2).reduced (4);
+        auto bottom = area.reduced (4);
 
-        panelSound = area.removeFromLeft (juce::roundToInt (unit * 4.0f));  area.removeFromLeft (gap);
-        panelEcho  = area.removeFromLeft (juce::roundToInt (unit * 3.0f));  area.removeFromLeft (gap);
-        panelRoom  = area.removeFromLeft (juce::roundToInt (unit * 2.0f));  area.removeFromLeft (gap);
-        panelToy   = area;
+        panelSound = top.removeFromLeft (top.getWidth() * 4 / 7).withTrimmedRight (6);
+        panelEcho  = top.withTrimmedLeft (6);
+        panelRoom  = bottom.removeFromLeft (bottom.getWidth() * 2 / 7).withTrimmedRight (6);
+        panelToy   = bottom.withTrimmedLeft (6);
 
         layoutKnobs (panelSound, { volume, attack, release, cutoff });
         layoutKnobs (panelEcho,  { delayT, delayFb, delayMix });
         layoutKnobs (panelRoom,  { roomSize, roomMix });
-        layoutKnobs (panelToy,   { toyKnob });
+
+        auto toyArea = panelToy.withTrimmedTop (30);
+        toyKnob->setBounds (toyArea.removeFromLeft (juce::jmin (230, toyArea.getWidth() / 2)));
     }
 
     void paint (juce::Graphics& g) override
@@ -390,7 +342,14 @@ public:
         drawPanel (g, panelSound, "SONIDO", toy::red);
         drawPanel (g, panelEcho,  "ECO", toy::blue);
         drawPanel (g, panelRoom,  TXT ("SALÓN"), toy::teal);
-        drawPanel (g, panelToy,   "MODO", toy::pink);
+        drawPanel (g, panelToy,   "MODO JUGUETE", toy::pink);
+
+        auto txt = panelToy.reduced (16).withTrimmedLeft (juce::jmin (230, panelToy.getWidth() / 2) + 6).withTrimmedTop (30);
+        g.setColour (toy::ink);
+        g.setFont (toy::font (18.0f));
+        g.drawFittedText (TXT ("Girá la perilla para convertir cualquier sonido en un juguete con las pilas gastadas: "
+                               "baja la resolución, suena a parlantito de plástico y la afinación se tambalea."),
+                          txt, juce::Justification::centredLeft, 6);
     }
 
 private:
@@ -403,7 +362,7 @@ private:
 
     static void layoutKnobs (juce::Rectangle<int> panel, std::initializer_list<ToyKnob*> list)
     {
-        auto area = panel.withTrimmedTop (32).reduced (4, 2);
+        auto area = panel.withTrimmedTop (30).reduced (8, 2);
         const int w = area.getWidth() / (int) list.size();
         for (auto* k : list)
             k->setBounds (area.removeFromLeft (w));
@@ -412,19 +371,19 @@ private:
     static void drawPanel (juce::Graphics& g, juce::Rectangle<int> r, const juce::String& title, juce::Colour c)
     {
         auto rf = r.toFloat();
-        g.setColour (juce::Colours::black.withAlpha (0.3f));
-        g.fillRoundedRectangle (rf.translated (0.0f, 4.0f), 20.0f);
-        g.setColour (toy::panel.withAlpha (0.94f));
-        g.fillRoundedRectangle (rf, 20.0f);
-        g.setColour (c.withAlpha (0.8f));
-        g.drawRoundedRectangle (rf.reduced (1.5f), 20.0f, 2.5f);
-
-        auto tag = rf.withHeight (24.0f).withWidth (juce::jmin (rf.getWidth() - 20.0f, 34.0f + 10.0f * (float) title.length()))
-                     .withX (rf.getX() + 12.0f).withY (rf.getY() + 6.0f);
+        g.setColour (c.darker (0.3f).withAlpha (0.25f));
+        g.fillRoundedRectangle (rf.translated (0.0f, 4.0f), 22.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.92f));
+        g.fillRoundedRectangle (rf, 22.0f);
         g.setColour (c);
-        g.fillRoundedRectangle (tag, 12.0f);
-        g.setColour (toy::text);
-        g.setFont (toy::font (14.0f));
+        g.drawRoundedRectangle (rf.reduced (1.5f), 22.0f, 3.5f);
+
+        auto tag = rf.withHeight (26.0f).withWidth (juce::jmin (rf.getWidth() - 30.0f, 36.0f + 11.0f * (float) title.length()))
+                     .withX (rf.getX() + 16.0f).withY (rf.getY() + 5.0f);
+        g.setColour (c);
+        g.fillRoundedRectangle (tag, 13.0f);
+        g.setColour (juce::Colours::white);
+        g.setFont (toy::font (15.0f));
         g.drawText (title, tag, juce::Justification::centred);
     }
 
@@ -434,53 +393,83 @@ private:
 };
 
 //==============================================================================
-// Teclado
+// PESTAÑA 3: Teclado
 //==============================================================================
 class KeyboardPage : public juce::Component
 {
 public:
-    explicit KeyboardPage (JugueteriaProcessor& p)
+    KeyboardPage (JugueteriaProcessor& p)
         : keyboard (p.keyboardState, juce::MidiKeyboardComponent::horizontalKeyboard),
-          picker (p)
+          attachment (*p.apvts.getParameter ("sound"),
+                      [this] (float v) { showSound ((int) std::round (v)); })
     {
+        prev.setButtonText ("<");
+        next.setButtonText (">");
         octDown.setButtonText ("Oct -");
         octUp.setButtonText ("Oct +");
+
+        prev.setColour (juce::TextButton::buttonColourId, toy::orange);
+        next.setColour (juce::TextButton::buttonColourId, toy::orange);
         octDown.setColour (juce::TextButton::buttonColourId, toy::blue);
         octUp.setColour (juce::TextButton::buttonColourId, toy::blue);
+
+        prev.onClick = [this] { step (-1); };
+        next.onClick = [this] { step (+1); };
         octDown.onClick = [this] { shiftOctave (-1); };
         octUp.onClick   = [this] { shiftOctave (+1); };
 
+        soundName.setJustificationType (juce::Justification::centred);
+        soundName.setFont (toy::font (28.0f));
+        soundName.setColour (juce::Label::textColourId, toy::ink);
+
         keyboard.setAvailableRange (24, 108);
-        keyboard.setKeyWidth (40.0f);
+        keyboard.setKeyWidth (46.0f);
         keyboard.setScrollButtonsVisible (false);
         keyboard.setVelocity (0.85f, true);
         keyboard.setMidiChannel (1);
         shiftOctave (0);
 
-        for (auto* c : std::initializer_list<juce::Component*> { &octDown, &octUp, &picker, &keyboard })
+        for (auto* c : std::initializer_list<juce::Component*> { &prev, &next, &octDown, &octUp, &soundName, &keyboard })
             addAndMakeVisible (c);
+
+        attachment.sendInitialUpdate();
     }
 
     void resized() override
     {
-        auto area = getLocalBounds().reduced (8, 6);
-        auto top = area.removeFromTop (46);
+        auto area = getLocalBounds().reduced (10);
+        auto top = area.removeFromTop (60);
 
-        octDown.setBounds (top.removeFromLeft (100));
-        octUp.setBounds (top.removeFromRight (100));
-        picker.setBounds (top.reduced (40, 0));
+        prev.setBounds (top.removeFromLeft (70));
+        next.setBounds (top.removeFromRight (70));
+        octDown.setBounds (top.removeFromLeft (100).withTrimmedLeft (10));
+        octUp.setBounds (top.removeFromRight (100).withTrimmedRight (10));
+        soundName.setBounds (top);
 
-        area.removeFromTop (6);
+        area.removeFromTop (8);
         keyboard.setBounds (area);
     }
 
     void paint (juce::Graphics& g) override
     {
-        g.setColour (toy::panel.withAlpha (0.9f));
-        g.fillRoundedRectangle (getLocalBounds().reduced (2).toFloat(), 20.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.6f));
+        g.fillRoundedRectangle (getLocalBounds().reduced (4).toFloat(), 22.0f);
     }
 
 private:
+    void showSound (int i)
+    {
+        const auto& lib = getSoundLibrary();
+        currentIndex = juce::jlimit (0, (int) lib.size() - 1, i);
+        soundName.setText (TXT (lib[(size_t) currentIndex].name), juce::dontSendNotification);
+    }
+
+    void step (int dir)
+    {
+        const int n = (int) getSoundLibrary().size();
+        attachment.setValueAsCompleteGesture ((float) ((currentIndex + dir + n) % n));
+    }
+
     void shiftOctave (int dir)
     {
         octave = juce::jlimit (-2, 2, octave + dir);
@@ -489,32 +478,8 @@ private:
     }
 
     ToyKeyboard keyboard;
-    SoundPicker picker;
-    juce::TextButton octDown, octUp;
-    int octave = 0;
-};
-
-//==============================================================================
-// PESTAÑA: Estudio = perillas + teclado juntos
-//==============================================================================
-class StudioPage : public juce::Component
-{
-public:
-    explicit StudioPage (JugueteriaProcessor& p) : knobs (p), keys (p)
-    {
-        addAndMakeVisible (knobs);
-        addAndMakeVisible (keys);
-    }
-
-    void resized() override
-    {
-        auto area = getLocalBounds();
-        knobs.setBounds (area.removeFromTop (214));
-        area.removeFromTop (8);
-        keys.setBounds (area);
-    }
-
-private:
-    KnobsPage knobs;
-    KeyboardPage keys;
+    juce::TextButton prev, next, octDown, octUp;
+    juce::Label soundName;
+    int currentIndex = 0, octave = 0;
+    juce::ParameterAttachment attachment;
 };

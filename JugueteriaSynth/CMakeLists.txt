@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(JugueteriaSynth VERSION 0.2.0)
+project(JugueteriaSynth VERSION 0.1.0)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -39,9 +39,7 @@ target_sources(JugueteriaSynth PRIVATE
     Source/SoundLibrary.h
     Source/ToyEngine.h
     Source/ToyLookAndFeel.h
-    Source/Pages.h
-    Source/DrawPage.h
-    Source/Mascot.h)
+    Source/Pages.h)
 
 target_compile_definitions(JugueteriaSynth PUBLIC
     JUCE_WEB_BROWSER=0
